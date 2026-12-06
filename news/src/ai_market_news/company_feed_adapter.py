@@ -8,7 +8,7 @@ from html.parser import HTMLParser
 from typing import Any, Callable
 from urllib.parse import urlparse
 
-from .collector_common import CollectorError, build_public_record, require
+from .collector_common import CollectorError, build_public_record, classify_collection_error, require
 from .live_http import HttpResult, RateLimiter, fetch_bytes, host_is_allowed
 
 
@@ -165,6 +165,7 @@ def collect_company_feeds_live(
 
     records: list[dict[str, Any]] = []
     failures: list[str] = []
+    failure_details: list[str] = []
     seen_ids: set[tuple[str, str]] = set()
     request_count = 0
 
@@ -211,8 +212,9 @@ def collect_company_feeds_live(
                         primary_source=True,
                     )
                 )
-        except (CollectorError, KeyError, TypeError, ValueError):
+        except (CollectorError, KeyError, TypeError, ValueError) as exc:
             failures.append(f"official_company_source:{ticker}:collection_failed")
+            failure_details.append(f"official_company_source:{ticker}:collection_failed:{classify_collection_error(exc)}")
 
     records.sort(key=lambda row: (row["published_at_utc"], row["ticker"], row["provider_article_id"]))
     return records, {
@@ -222,5 +224,6 @@ def collect_company_feeds_live(
         "configured_source_count": len(sources),
         "record_count": len(records),
         "failures": sorted(set(failures)),
+        "failure_details": sorted(set(failure_details)),
         "article_pages_fetched": False,
     }

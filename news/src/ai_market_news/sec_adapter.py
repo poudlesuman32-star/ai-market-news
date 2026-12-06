@@ -8,7 +8,7 @@ from pathlib import PurePosixPath
 from typing import Any, Callable
 from urllib.parse import urlparse
 
-from .collector_common import CollectorError, build_public_record, require
+from .collector_common import CollectorError, build_public_record, classify_collection_error, require
 from .live_http import HttpResult, RateLimiter, fetch_bytes, fetch_json
 
 SEC_HOSTS = {"sec.gov"}
@@ -264,6 +264,7 @@ def collect_sec_live(
     limiter = RateLimiter(8.0)
     records: list[dict[str, Any]] = []
     failures: list[str] = []
+    failure_details: list[str] = []
     enrichment_failures: list[str] = []
     seen_accessions: set[str] = set()
     request_count = 0
@@ -403,8 +404,9 @@ def collect_sec_live(
                         primary_source=True,
                     )
                 )
-        except (CollectorError, KeyError, TypeError, ValueError):
+        except (CollectorError, KeyError, TypeError, ValueError) as exc:
             failures.append(f"sec_edgar:{ticker}:collection_failed")
+            failure_details.append(f"sec_edgar:{ticker}:collection_failed:{classify_collection_error(exc)}")
 
     records.sort(key=lambda row: (row["published_at_utc"], row["ticker"], row["provider_article_id"]))
     return records, {
@@ -414,6 +416,7 @@ def collect_sec_live(
         "configured_source_count": len(companies),
         "record_count": len(records),
         "failures": sorted(set(failures)),
+        "failure_details": sorted(set(failure_details)),
         "enrichment_failures": sorted(set(enrichment_failures)),
         "full_document_content_fetched": primary_fetch_count > 0,
         "primary_document_fetch_count": primary_fetch_count,

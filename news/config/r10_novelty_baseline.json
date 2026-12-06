@@ -8,5 +8,15 @@
   "artifact_sha256": "50e5053c397ce89d72f763d2c009cf6cec6e81607d89e3ddcb973087a459b39f",
   "identity_count": 62,
   "identity_set_sha256": "eab88e001175fd2bc96173239bbeba4a7d2c6aa6e2d1adb3902cdfc938394f0c",
-  "repository": "poudlesuman32-star/ai-market-news"
+  "repository": "poudlesuman32-star/ai-market-news",
+  "identity_evidence_path": "news/config/r10_novelty_baseline_period_004_identities.json",
+  "identity_evidence_sha256": "68fdcbeca2c4a97a65d56bb8599fd7dda160a31ceb7667523286500287d12b9b",
+  "identity_evidence_provenance": {
+    "source_repository": "musksuman3/ai-signal-engine",
+    "source_path": "audit/r10_source_periods/period-004-identities.json",
+    "source_commit": "b61e9d893767487ba25c7015796ec9599b1798a4",
+    "registry_path": "audit/r10_source_period_registry.json",
+    "registry_identity_evidence_sha256": "68fdcbeca2c4a97a65d56bb8599fd7dda160a31ceb7667523286500287d12b9b",
+    "reason": "Original baseline artifact ppi-primary-source-coverage-29740868842-1 was removed after the 90-day public artifact retention limit; the reviewed canonical identity evidence for accepted period 4 is retained byte-for-byte here."
+  }
 }

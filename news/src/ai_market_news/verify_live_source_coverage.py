@@ -140,6 +140,11 @@ def assess_live_source_coverage(
         "sec_request_count": int(sec_metrics.get("request_count", 0)),
         "sec_enrichment_skip_count": len(enrichment_skips),
         "sec_enrichment_skips": sorted(str(value) for value in enrichment_skips),
+        "company_provider_failures": sorted(str(value) for value in company_failures),
+        "company_provider_failure_details": sorted(str(value) for value in company_metrics.get("failure_details", [])),
+        "sec_provider_failures": sorted(str(value) for value in sec_failures),
+        "sec_provider_failure_details": sorted(str(value) for value in sec_metrics.get("failure_details", [])),
+        "sec_enrichment_failures": sorted(str(value) for value in enrichment_failures),
         "publication_enabled": False,
         "repository_mutation_enabled": False,
     }

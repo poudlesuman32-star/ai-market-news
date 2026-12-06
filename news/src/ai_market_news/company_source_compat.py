@@ -7,7 +7,7 @@ from typing import Any, Callable
 from urllib.parse import urljoin
 
 from . import company_feed_adapter as feed_adapter
-from .collector_common import CollectorError, build_public_record, require
+from .collector_common import CollectorError, build_public_record, classify_collection_error, require
 from .live_http import HttpResult, RateLimiter, fetch_bytes, host_is_allowed
 
 _RELEASE_PATH_FRAGMENT = "/news-releases/news-release-details/"
@@ -171,6 +171,7 @@ def collect_company_feeds_live(
 
     records: list[dict[str, Any]] = []
     failures: list[str] = []
+    failure_details: list[str] = []
     request_count = 0
     html_index_pages_fetched = 0
 
@@ -184,6 +185,7 @@ def collect_company_feeds_live(
         )
         records.extend(feed_records)
         failures.extend(feed_metrics["failures"])
+        failure_details.extend(feed_metrics.get("failure_details", []))
         request_count += int(feed_metrics["request_count"])
 
     limiter = RateLimiter(2.0)
@@ -223,8 +225,9 @@ def collect_company_feeds_live(
                         primary_source=True,
                     )
                 )
-        except (CollectorError, KeyError, TypeError, ValueError):
+        except (CollectorError, KeyError, TypeError, ValueError) as exc:
             failures.append(f"official_company_source:{ticker}:collection_failed")
+            failure_details.append(f"official_company_source:{ticker}:collection_failed:{classify_collection_error(exc)}")
 
     seen_ids: set[tuple[str, str]] = set()
     for record in records:
@@ -239,6 +242,7 @@ def collect_company_feeds_live(
         "configured_source_count": len(feed_sources) + len(html_sources),
         "record_count": len(records),
         "failures": sorted(set(failures)),
+        "failure_details": sorted(set(failure_details)),
         "article_pages_fetched": False,
         "html_index_pages_fetched": html_index_pages_fetched,
         "source_kind_counts": {"feed": len(feed_sources), "html_release_index": len(html_sources)},
