@@ -11,6 +11,7 @@ from .company_source_live_compat import HTML_RELEASE_INDEX_MAX_BYTES
 
 EXPECTED_DOCUMENT_LIMITS = {
     "primary_document": 2_000_000,
+    "periodic_report_primary_document": 15_000_000,
     "filing_index": 1_500_000,
     "exhibit_document": 1_500_000,
 }

@@ -11,11 +11,16 @@ from .collector_common import require
 from .live_http import HttpResult, fetch_bytes
 
 PRIMARY_DOCUMENT_MAX_BYTES = 2_000_000
+# Annual and quarterly reports routinely exceed 2 MB as inline-XBRL HTML. They get a
+# larger, still bounded, primary-document limit; every other form keeps 2 MB.
+PERIODIC_REPORT_FORMS = frozenset({"10-K", "10-Q", "20-F"})
+PERIODIC_REPORT_PRIMARY_DOCUMENT_MAX_BYTES = 15_000_000
 FILING_INDEX_MAX_BYTES = 1_500_000
 EXHIBIT_DOCUMENT_MAX_BYTES = 1_500_000
 _EXCLUDED_EXHIBIT_PREFIXES = ("EX-101", "EX-104")
 _HREF_PATTERN = re.compile(r"(?P<prefix>href\s*=\s*['\"])(?P<href>[^'\"]+)(?P<suffix>['\"])", re.IGNORECASE)
 _SAFE_FILENAME = re.compile(r"[A-Za-z0-9._-]+")
+_SUBMISSIONS_CIK = re.compile(r"/submissions/CIK(\d{10})\.json$")
 
 
 def normalize_same_accession_index_links(body: bytes, *, index_url: str) -> bytes:
@@ -92,6 +97,37 @@ def prospective_form_activations(config: dict[str, Any]) -> dict[str, datetime]:
     return result
 
 
+def periodic_report_primary_urls(payload: Any, *, cik: str) -> set[str]:
+    """Return exact primary-document URLs of 10-K, 10-Q and 20-F filings in a submissions payload.
+
+    The URL shape mirrors sec_adapter.collect_sec_live so the larger limit applies only to
+    the exact primary document of a periodic report, never to exhibits or other forms.
+    """
+    if not isinstance(payload, dict):
+        return set()
+    cik_value = str(cik).strip()
+    filings = payload.get("filings")
+    recent = filings.get("recent") if isinstance(filings, dict) else None
+    if not cik_value.isdigit() or not isinstance(recent, dict):
+        return set()
+    accessions = recent.get("accessionNumber")
+    forms = recent.get("form")
+    documents = recent.get("primaryDocument")
+    if not all(isinstance(value, list) for value in (accessions, forms, documents)):
+        return set()
+    cik_path = str(int(cik_value))
+    urls: set[str] = set()
+    for accession, form, document in zip(accessions, forms, documents):
+        if str(form).strip().upper() not in PERIODIC_REPORT_FORMS:
+            continue
+        accession_path = str(accession).strip().replace("-", "")
+        filename = str(document).strip()
+        if not accession_path.isdigit() or _SAFE_FILENAME.fullmatch(filename) is None:
+            continue
+        urls.add(f"https://www.sec.gov/Archives/edgar/data/{cik_path}/{accession_path}/{filename}")
+    return urls
+
+
 def _reclassify_enrichment_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
     failures: list[str] = []
     skips = list(metrics.get("enrichment_skips", []))
@@ -107,6 +143,7 @@ def _reclassify_enrichment_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
         "enrichment_skips": sorted(set(str(value) for value in skips)),
         "document_byte_limits": {
             "primary_document": PRIMARY_DOCUMENT_MAX_BYTES,
+            "periodic_report_primary_document": PERIODIC_REPORT_PRIMARY_DOCUMENT_MAX_BYTES,
             "filing_index": FILING_INDEX_MAX_BYTES,
             "exhibit_document": EXHIBIT_DOCUMENT_MAX_BYTES,
         },
@@ -130,12 +167,23 @@ def collect_sec_live(
         selected_exhibit_filenames.update(filename for _, filename in selected)
         return selected
 
+    periodic_primary_urls: set[str] = set()
+
+    def tracking_submissions_fetcher(url: str, **kwargs: Any) -> tuple[dict[str, Any], int]:
+        payload, attempts = fetcher(url, **kwargs)
+        match = _SUBMISSIONS_CIK.search(urlparse(url).path)
+        if match:
+            periodic_primary_urls.update(periodic_report_primary_urls(payload, cik=match.group(1)))
+        return payload, attempts
+
     def compatible_document_fetcher(url: str, **kwargs: Any) -> HttpResult:
         filename = PurePosixPath(urlparse(url).path).name
         if url.endswith("-index.html"):
             kwargs["max_bytes"] = FILING_INDEX_MAX_BYTES
         elif filename in selected_exhibit_filenames:
             kwargs["max_bytes"] = EXHIBIT_DOCUMENT_MAX_BYTES
+        elif url in periodic_primary_urls:
+            kwargs["max_bytes"] = PERIODIC_REPORT_PRIMARY_DOCUMENT_MAX_BYTES
         else:
             kwargs["max_bytes"] = PRIMARY_DOCUMENT_MAX_BYTES
         result = document_fetcher(url, **kwargs)
@@ -163,7 +211,7 @@ def collect_sec_live(
             collected_at_utc=collected_at_utc,
             user_agent=user_agent,
             lookback_days=lookback_days,
-            fetcher=fetcher,
+            fetcher=tracking_submissions_fetcher,
             document_fetcher=compatible_document_fetcher,
         )
     finally:

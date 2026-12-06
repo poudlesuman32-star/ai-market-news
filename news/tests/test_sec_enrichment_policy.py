@@ -96,6 +96,7 @@ class SecEnrichmentPolicyTests(unittest.TestCase):
             metrics["document_byte_limits"],
             {
                 "primary_document": PRIMARY_DOCUMENT_MAX_BYTES,
+                "periodic_report_primary_document": 15_000_000,
                 "filing_index": FILING_INDEX_MAX_BYTES,
                 "exhibit_document": EXHIBIT_DOCUMENT_MAX_BYTES,
             },
