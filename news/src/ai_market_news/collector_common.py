@@ -21,6 +21,30 @@ def require(condition: bool, message: str) -> None:
         raise CollectorError(message)
 
 
+def classify_collection_error(error: BaseException) -> str:
+    """Return a bounded, non-sensitive reason token for a provider collection failure."""
+
+    message = str(error).casefold()
+    if "exceeds" in message and "bytes" in message:
+        return "response_too_large"
+    match = re.search(r"http\s+(\d{3})", message)
+    if match:
+        return f"http_{match.group(1)}"
+    if "timeout" in message or "transport" in message or "retries" in message:
+        return "transport_error"
+    if "not valid utf-8" in message or "unicode" in message:
+        return "invalid_encoding"
+    if "allowlisted host" in message:
+        return "link_left_allowlist"
+    if "duplicate" in message:
+        return "duplicate_identifier"
+    if "timestamp" in message or "date" in message:
+        return "invalid_timestamp"
+    if "missing" in message:
+        return "missing_required_field"
+    return "processing_error_" + re.sub(r"[^a-z0-9]+", "_", type(error).__name__.casefold()).strip("_")
+
+
 def load_json_object(path: Path) -> dict[str, Any]:
     try:
         value = json.loads(path.read_text(encoding="utf-8"))

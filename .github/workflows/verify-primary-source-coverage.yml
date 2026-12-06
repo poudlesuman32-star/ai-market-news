@@ -94,6 +94,7 @@ jobs:
             news/src/ai_market_news/collect_company_releases.py \
             news/src/ai_market_news/transform_news.py \
             news/src/ai_market_news/assess_source_novelty.py \
+            news/src/ai_market_news/r10_novelty_baseline.py \
             news/src/ai_market_news/verify_live_source_coverage.py
 
       - name: Run verification regression tests
@@ -106,7 +107,9 @@ jobs:
             news.tests.test_assess_source_novelty \
             news.tests.test_verify_live_source_coverage \
             news.tests.test_r10_source_period_dispatch \
-            news.tests.test_r10_novelty_baseline -v
+            news.tests.test_r10_novelty_baseline \
+            news.tests.test_r10_novelty_baseline_materialization \
+            news.tests.test_collection_failure_details -v
 
       - name: Collect live primary sources
         env:
@@ -155,40 +158,22 @@ jobs:
 
       - name: Materialize exact accepted R10 novelty baseline
         env:
-          GH_TOKEN: ${{ github.token }}
           PYTHONPATH: news/src
         run: |
           set -euo pipefail
-          mkdir -p source-verification/baseline source-verification/metrics
-          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BASELINE_RUN_ID}" \
-            > source-verification/metrics/baseline-run.json
-          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${BASELINE_RUN_ID}/artifacts?per_page=100" \
-            > source-verification/metrics/baseline-artifacts.json
-          python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          run = json.loads(Path("source-verification/metrics/baseline-run.json").read_text(encoding="utf-8"))
-          artifacts = json.loads(Path("source-verification/metrics/baseline-artifacts.json").read_text(encoding="utf-8"))["artifacts"]
-          assert str(run["id"]) == os.environ["BASELINE_RUN_ID"]
-          assert run["path"] == ".github/workflows/verify-primary-source-coverage.yml"
-          assert run["head_branch"] == "main"
-          assert run["head_sha"] == os.environ["BASELINE_HEAD_SHA"]
-          assert run["status"] == "completed" and run["conclusion"] == "success"
-          matches = [
-              item for item in artifacts
-              if item.get("name") == os.environ["BASELINE_ARTIFACT_NAME"] and not item.get("expired")
-          ]
-          assert len(matches) == 1, matches
-          assert matches[0].get("digest") == "sha256:" + os.environ["BASELINE_ARTIFACT_SHA256"]
-          PY
-          gh run download "$BASELINE_RUN_ID" \
-            --repo "$GITHUB_REPOSITORY" \
-            --name "$BASELINE_ARTIFACT_NAME" \
-            --dir source-verification/baseline
+          # The accepted baseline artifact (BASELINE_ARTIFACT_NAME from run BASELINE_RUN_ID)
+          # expired under the 90-day public artifact retention limit. The reviewed canonical
+          # identities are retained in-repository, pinned by SHA-256, and re-verified against
+          # BASELINE_IDENTITY_COUNT and BASELINE_IDENTITY_SET_SHA256 before use.
+          mkdir -p source-verification/baseline/records source-verification/metrics
+          python -m ai_market_news.r10_novelty_baseline \
+            --config "$R10_NOVELTY_BASELINE_CONFIG" \
+            --output source-verification/baseline/records/news.jsonl \
+            > source-verification/metrics/baseline-materialization.json
+          cat source-verification/metrics/baseline-materialization.json
           test -s source-verification/baseline/records/news.jsonl
           python - <<'PY'
+          import json
           import os
           from pathlib import Path
           from ai_market_news.assess_source_novelty import content_fingerprint, identity_key, read_jsonl
@@ -197,6 +182,11 @@ jobs:
           keys = {identity_key(record) for record in records}
           assert len(keys) == len(records) == int(os.environ["BASELINE_IDENTITY_COUNT"])
           assert content_fingerprint(keys) == os.environ["BASELINE_IDENTITY_SET_SHA256"]
+          config = json.loads(Path(os.environ["R10_NOVELTY_BASELINE_CONFIG"]).read_text(encoding="utf-8"))
+          evidence = json.loads(Path(config["identity_evidence_path"]).read_text(encoding="utf-8"))
+          assert str(evidence["public_workflow_run_id"]) == os.environ["BASELINE_RUN_ID"]
+          assert evidence["artifact_name"] == os.environ["BASELINE_ARTIFACT_NAME"]
+          assert evidence["artifact_sha256"] == os.environ["BASELINE_ARTIFACT_SHA256"]
           PY
 
       - name: Build timestamp-independent source-period receipt
@@ -298,6 +288,7 @@ jobs:
           assert 'ppi-r10-source-period-validation.yml/dispatches' in runtime
           assert 'PPI_CROSS_REPOSITORY_AUTOMATION' in runtime
           assert 'r10_novelty_baseline.json' in runtime
-          assert 'gh run download "$BASELINE_RUN_ID"' in runtime
+          assert 'ai_market_news.r10_novelty_baseline' in runtime
+          assert ('gh run ' + 'download') not in runtime
           assert ('public-news-data:' + 'latest.json') not in runtime
           PY

@@ -23,6 +23,14 @@ class R10NoveltyBaselineTests(unittest.TestCase):
         self.assertEqual(value["identity_count"], 62)
         self.assertEqual(value["identity_set_sha256"], "eab88e001175fd2bc96173239bbeba4a7d2c6aa6e2d1adb3902cdfc938394f0c")
         self.assertEqual(value["repository"], "poudlesuman32-star/ai-market-news")
+        self.assertEqual(
+            value["identity_evidence_path"],
+            "news/config/r10_novelty_baseline_period_004_identities.json",
+        )
+        self.assertEqual(
+            value["identity_evidence_sha256"],
+            "68fdcbeca2c4a97a65d56bb8599fd7dda160a31ceb7667523286500287d12b9b",
+        )
 
     def test_verification_uses_baseline_before_receipt_and_dispatch(self) -> None:
         text = WORKFLOW.read_text(encoding="utf-8")
@@ -42,8 +50,12 @@ class R10NoveltyBaselineTests(unittest.TestCase):
             "BASELINE_IDENTITY_COUNT",
             "BASELINE_IDENTITY_SET_SHA256",
             "source-verification/baseline/records/news.jsonl",
+            "ai_market_news.r10_novelty_baseline",
         ):
             self.assertIn(required, runtime)
+        # The baseline must never again depend on an expiring Actions artifact.
+        self.assertNotIn("gh run download", runtime)
+        self.assertNotIn("/artifacts?per_page", runtime)
         self.assertNotIn("public-news-data:latest.json", runtime)
         self.assertNotIn("git fetch --no-tags origin public-news-data", runtime)
 

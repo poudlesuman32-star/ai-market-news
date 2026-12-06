@@ -308,6 +308,10 @@ class LivePrimarySourceTests(unittest.TestCase):
         )
         self.assertEqual(records, [])
         self.assertEqual(metrics["failures"], ["official_company_source:AAPL:collection_failed"])
+        self.assertEqual(
+            metrics["failure_details"],
+            ["official_company_source:AAPL:collection_failed:link_left_allowlist"],
+        )
 
     def test_host_allowlist_accepts_subdomains_only(self) -> None:
         self.assertTrue(host_is_allowed("https://nvidianews.nvidia.com/rss.xml", {"nvidia.com"}))
