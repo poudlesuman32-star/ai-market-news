@@ -110,7 +110,8 @@ jobs:
             news.tests.test_r10_novelty_baseline \
             news.tests.test_r10_novelty_baseline_materialization \
             news.tests.test_collection_failure_details \
-            news.tests.test_micron_newsroom_link_shapes -v
+            news.tests.test_micron_newsroom_link_shapes \
+            news.tests.test_sec_periodic_report_limit -v
 
       - name: Collect live primary sources
         env:
