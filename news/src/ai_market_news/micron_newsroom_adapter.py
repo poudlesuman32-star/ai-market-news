@@ -2,11 +2,26 @@ from __future__ import annotations
 
 import re
 from html.parser import HTMLParser
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 from .collector_common import CollectorError, require
 
 _RELEASE_PATH_FRAGMENT = "/news-releases/news-release-details/"
+# Micron's release links have used three reviewed path shapes. The original investor
+# relations path stopped appearing on the newsroom index in 2026, which left the
+# parser with zero entries and failed every live verification run.
+_RELEASE_PATH_PATTERNS = (
+    re.compile(r"^/news-releases/news-release-details/[A-Za-z0-9._-]+/?$"),
+    re.compile(r"^/news/press-release/\d{4}/[A-Za-z0-9._-]+/default\.aspx$", re.IGNORECASE),
+    re.compile(r"^/about/press/news/[a-z0-9][a-z0-9-]*/?$"),
+)
+
+
+def is_release_link(href: str) -> bool:
+    parsed = urlparse(href)
+    if parsed.query or parsed.fragment:
+        return False
+    return any(pattern.fullmatch(parsed.path) for pattern in _RELEASE_PATH_PATTERNS)
 _DATE_PATTERN = re.compile(
     r"\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|"
     r"Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
@@ -43,7 +58,7 @@ class _MicronNewsroomParser(HTMLParser):
 
         if lowered == "a":
             href = str(dict(attrs).get("href") or "").strip()
-            if _RELEASE_PATH_FRAGMENT in href:
+            if is_release_link(href):
                 self._release_href = href
                 self._release_link_parts = []
 
@@ -83,7 +98,9 @@ class _MicronNewsroomParser(HTMLParser):
             self._heading_parts.append(data)
         if self._release_href is not None:
             self._release_link_parts.append(data)
-        match = _DATE_PATTERN.search(data)
+        # Dates inside a headline (e.g. "to Report Results on December 17, 2026") are
+        # not publication dates and must not override the card's own date.
+        match = None if self._heading_depth else _DATE_PATTERN.search(data)
         if match:
             self._pending_date = match.group(0)
 
@@ -106,7 +123,12 @@ def parse_micron_newsroom_index(body: bytes, *, index_url: str) -> list[dict[str
     seen: set[str] = set()
     for entry in parser.entries:
         link = urljoin(index_url, entry["link"])
-        require(link not in seen, f"duplicate Micron newsroom release link: {link}")
+        normalized = {**entry, "link": link, "identifier": link}
+        if link in seen:
+            # A card repeated verbatim (for example a featured story also listed under
+            # "Latest news") is the same release; conflicting duplicates still fail closed.
+            require(normalized in entries, f"duplicate Micron newsroom release link: {link}")
+            continue
         seen.add(link)
-        entries.append({**entry, "link": link, "identifier": link})
+        entries.append(normalized)
     return entries

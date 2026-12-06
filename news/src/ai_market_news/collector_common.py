@@ -40,6 +40,8 @@ def classify_collection_error(error: BaseException) -> str:
         return "duplicate_identifier"
     if "timestamp" in message or "date" in message:
         return "invalid_timestamp"
+    if "no release entries" in message or "no entries" in message:
+        return "no_entries_parsed"
     if "missing" in message:
         return "missing_required_field"
     return "processing_error_" + re.sub(r"[^a-z0-9]+", "_", type(error).__name__.casefold()).strip("_")
