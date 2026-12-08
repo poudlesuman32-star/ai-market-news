@@ -49,6 +49,11 @@ jobs:
           assert text.count(actions_write) == 1
           assert 'verify-primary-source-coverage.yml' in text
           assert "github.event_name == 'schedule'" in text
+          dispatch_job = text.split('\n  dispatch-if-uncovered:\n', 1)[1]
+          checkout = dispatch_job.find('uses: actions/checkout@')
+          confirm = dispatch_job.find('name: Confirm backup controller boundary')
+          assert 0 <= checkout < confirm, 'dispatch job must check out the controller before confirming its boundary'
+          assert 'persist-credentials: false' in dispatch_job[checkout:confirm]
           PY
 
   dispatch-if-uncovered:
@@ -59,6 +64,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
       - name: Resolve whether canonical public slot is already covered
         id: slot
         env:
