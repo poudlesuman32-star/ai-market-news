@@ -51,9 +51,16 @@ def covering_runs(runs: list[dict[str, Any]], *, slot: datetime, now: datetime) 
     return active
 
 
-def resolve(current_run: dict[str, Any], runs: list[dict[str, Any]]) -> dict[str, str]:
-    now = parse(current_run["created_at"])
-    slot = latest_slot(now)
+def resolve(current_run: dict[str, Any], runs: list[dict[str, Any]], *, as_of: datetime | None = None) -> dict[str, str]:
+    """The backup's creation time picks the slot; coverage counts through ``as_of``.
+
+    A backup can wait for a runner or its concurrency group, so a preview that
+    started after the backup was created but before the target runs were
+    queried (including one dispatched by an earlier backup) still covers it.
+    """
+    created = parse(current_run["created_at"])
+    slot = latest_slot(created)
+    now = max(created, as_of or datetime.now(timezone.utc))
     active = covering_runs(runs, slot=slot, now=now)
     return {
         "dispatch_required": "false" if active else "true",
@@ -69,7 +76,7 @@ def main() -> int:
     args = parser.parse_args()
     current = json.loads(args.current_run.read_text(encoding="utf-8"))
     runs = json.loads(args.target_runs.read_text(encoding="utf-8"))["workflow_runs"]
-    for key, value in resolve(current, runs).items():
+    for key, value in resolve(current, runs, as_of=datetime.now(timezone.utc)).items():
         print(f"{key}={value}")
     return 0
 
