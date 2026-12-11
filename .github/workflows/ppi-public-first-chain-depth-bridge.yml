@@ -57,10 +57,11 @@ jobs:
             # ppi-openfigi-mapping-artifact-review.yml keeps this artifact for 14 days (retention-days: 14). Once the newest
             # lineage is older than that, there is nothing current to bridge: report it and stop
             # without passing the gate. A recent run whose artifact is missing still fails.
-            finished="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${REVIEW_ID}" --jq '.updated_at')"
-            age_seconds=$(( $(date -u +%s) - $(date -u -d "$finished" +%s) ))
+            # created_at, not updated_at: GitHub bumps updated_at on old runs long after they finish.
+            created="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${REVIEW_ID}" --jq '.created_at')"
+            age_seconds=$(( $(date -u +%s) - $(date -u -d "$created" +%s) ))
             if (( age_seconds > 14 * 24 * 3600 )); then
-              echo "Newest OpenFIGI review ${REVIEW_ID}-${REVIEW_ATTEMPT} finished ${finished}, past its 14-day artifact retention; no current lineage to bridge." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "Newest OpenFIGI review ${REVIEW_ID}-${REVIEW_ATTEMPT} started ${created}, past its 14-day artifact retention; no current lineage to bridge." | tee -a "$GITHUB_STEP_SUMMARY"
               exit 0
             fi
             echo 'Exact non-expired OpenFIGI review artifact was not uniquely resolved.' >&2

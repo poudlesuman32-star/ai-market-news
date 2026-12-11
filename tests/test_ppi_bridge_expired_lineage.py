@@ -24,7 +24,8 @@ class BridgeExpiredLineageTests(unittest.TestCase):
                 producer = Path(producer_path).read_text(encoding="utf-8")
                 self.assertEqual(re.findall(r"retention-days: (\d+)", producer), ["14"])
                 block = bridge.split('if [[ ! "$artifact_id" =~ ^[0-9]+$ ]]; then', 1)[1].split("\n          fi\n", 1)[0]
-                self.assertIn(f'"repos/${{GITHUB_REPOSITORY}}/actions/runs/${{{id_var}}}" --jq \'.updated_at\'', block)
+                self.assertIn(f'"repos/${{GITHUB_REPOSITORY}}/actions/runs/${{{id_var}}}" --jq \'.created_at\'', block)
+                self.assertNotIn("--jq '.updated_at'", block)
                 self.assertIn("if (( age_seconds > 14 * 24 * 3600 )); then", block)
                 stale, recent = block.split("            fi\n", 1)
                 self.assertIn("exit 0", stale)
