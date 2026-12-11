@@ -23,6 +23,7 @@ on:
       - scripts/review_immutable_universe_snapshot_hardened.py
       - tests/test_ppi_public_first_chain_depth_bridge.py
       - tests/test_ppi_immutable_snapshot_review_bridge.py
+      - tests/test_ppi_bridge_expired_lineage.py
       - tests/test_ppi_stable_instrument_id_allocation_artifact_review.py
       - tests/test_ppi_stable_instrument_id_allocation_durable_identity.py
       - tests/test_ppi_immutable_universe_snapshot_pilot.py
@@ -53,6 +54,7 @@ jobs:
           python -m unittest \
             tests.test_ppi_public_first_chain_depth_bridge \
             tests.test_ppi_immutable_snapshot_review_bridge \
+            tests.test_ppi_bridge_expired_lineage \
             tests.test_ppi_stable_instrument_id_allocation_artifact_review \
             tests.test_ppi_stable_instrument_id_allocation_durable_identity \
             tests.test_ppi_immutable_universe_snapshot_pilot \

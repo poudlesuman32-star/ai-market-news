@@ -134,6 +134,14 @@ class SecUniverseArtifactReviewTests(unittest.TestCase):
         for forbidden in ("secrets.", "ai-signal-engine", "openfigi.com", "registry_mutation: true"):
             self.assertNotIn(forbidden, text)
 
+    def test_workflow_only_reviews_pilot_runs_the_contract_accepts(self):
+        text = WORKFLOW.read_text()
+        self.assertEqual(module.SOURCE_EVENT, "workflow_dispatch")
+        condition = text.split("  review:\n", 1)[1].split("    permissions:", 1)[0]
+        self.assertIn("github.event_name == 'workflow_dispatch' ||", condition)
+        self.assertIn("github.event.workflow_run.conclusion == 'success' &&", condition)
+        self.assertIn("github.event.workflow_run.event == 'workflow_dispatch'", condition)
+
     def test_exact_success_artifact_passes_with_custom_run_name(self):
         with tempfile.TemporaryDirectory() as tmp:
             artifact = Path(tmp) / "artifact"

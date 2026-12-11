@@ -23,10 +23,15 @@ REMOVED_ENABLEMENT = ROOT / "scripts/enable_ppi_private_actions_once.py"
 class PpiMigrationAutopilotTests(unittest.TestCase):
     def test_autopilot_is_hourly_public_reconciliation_with_manual_private_recovery(self) -> None:
         value = json.loads(CONFIG.read_text(encoding="utf-8"))
-        self.assertTrue(value["enabled"])
+        # The hourly schedule is paused; the controller stays manually dispatchable.
+        self.assertFalse(value["enabled"])
         self.assertEqual(value["schema_version"], "2.1.0")
         self.assertEqual(value["mode"], "public_reconciliation_private_billing_hold")
-        self.assertEqual(value["cron_utc"], "23 * * * *")
+        self.assertIsNone(value["cron_utc"])
+        self.assertEqual(
+            value["schedule_paused_reason"],
+            "r2_bootstrap_template_drift_acquisition_repository_moved_past_templates",
+        )
         self.assertEqual(value["private_execution_state"], "held_after_pre_runner_failure")
         self.assertEqual(value["private_recovery_confirmation"], "RECOVER-PPI-PRIVATE-AFTER-BILLING-REVIEW")
         self.assertEqual(value["private_recovery_run_id"], 30188784601)
@@ -60,7 +65,9 @@ class PpiMigrationAutopilotTests(unittest.TestCase):
 
     def test_workflow_runs_v5_public_only_controller_and_sha_pinned_actions(self) -> None:
         text = WORKFLOW.read_text(encoding="utf-8")
-        self.assertIn("cron: '23 * * * *'", text)
+        self.assertNotIn("\n  schedule:\n", text)
+        self.assertNotIn("cron:", text)
+        self.assertIn("\n  workflow_dispatch:\n", text)
         self.assertIn("permissions:\n  contents: read", text)
         self.assertIn("secrets.RAW_TOKEN", text)
         self.assertNotIn("secrets.PPI_ALPHA_VANTAGE_API_KEY", text)

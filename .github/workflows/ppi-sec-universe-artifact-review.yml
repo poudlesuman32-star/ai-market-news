@@ -27,7 +27,13 @@ concurrency:
 
 jobs:
   review:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # The review contract accepts only manually dispatched pilot runs (SOURCE_EVENT in
+    # scripts/review_sec_universe_pilot_artifact.py), so a scheduled pilot run is not reviewed
+    # here instead of failing its source identity check every week.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'workflow_dispatch')
     permissions:
       actions: read
       contents: read

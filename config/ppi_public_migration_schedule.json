@@ -1,9 +1,10 @@
 {
   "schema_version": "2.1.0",
   "scheduler_id": "PPI-MIGRATION-AUTOPILOT-001",
-  "enabled": true,
+  "enabled": false,
   "mode": "public_reconciliation_private_billing_hold",
-  "cron_utc": "23 * * * *",
+  "cron_utc": null,
+  "schedule_paused_reason": "r2_bootstrap_template_drift_acquisition_repository_moved_past_templates",
   "active_public_acquisition_contract": "PPI-R11-PUBLIC-ACQUISITION-003-R2",
   "active_public_collector_release": "PPI-PUBLIC-COLLECTOR-003-R2",
   "private_analytical_contract": "PPI-R11-BATCH-EVIDENCE-003-R1",
