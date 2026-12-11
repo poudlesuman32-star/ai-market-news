@@ -26,8 +26,10 @@ on:
       - config/ppi_public_migration_schedule.json
       - tests/test_ppi_public_migration_scheduler.py
       - tests/test_ppi_private_billing_recovery.py
-  schedule:
-    - cron: '23 * * * *'
+  # Hourly schedule paused 2026-12-11: every run since autumn failed in
+  # bootstrap_ppi_data_acquisition_r2.py ("Unexpected R2 target template files"), and the
+  # acquisition repository has since moved past these templates (batch-4 workflows live there
+  # directly), so re-syncing them would be unsafe. Manual dispatch remains available.
 
 permissions:
   contents: read
