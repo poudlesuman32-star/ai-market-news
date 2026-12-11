@@ -1,9 +1,9 @@
 # PPI R11 Batch-4 Progress Status
 
-**Status date:** October 1, 2026 UTC  
+**Status date:** December 11, 2026 UTC  
 **Program:** PPI R11 cumulative shadow validation  
-**Batch-4 state:** **IN PROGRESS — protected acquisition and private analysis proven; October 1 evidence is non-countable because its trading date duplicates batch 3**  
-**Authoritative R11 registry:** **12 / 80 approved tickers and 3 / 20 countable batches**
+**Batch-4 state:** **REGISTERED — countable under contract revision R3 and merged into the authoritative registry after a validated immutable dossier**  
+**Authoritative R11 registry:** **16 / 80 approved tickers and 4 / 20 countable batches**
 
 ## Frozen batch-4 scope
 
@@ -15,99 +15,111 @@ The cumulative batch-4 cohort is:
 
 `AAPL, MU, NVDA, AMD, AVGO, INTC, TSM, ARM, QCOM, MRVL, GFS, TXN, STM, ON, NXPI, MCHP`
 
-The frozen boundary remains 64 evidence bundles, 66 retained package paths, 65 provider operations, 16 Alpha Vantage `NEWS_SENTIMENT` operations, 16 Yahoo/yfinance expectation-history operations, 17 MarketData daily-candle operations including `QQQ`, 16 MarketData option-chain operations, and four deterministic four-ticker shards.
+The frozen boundary is unchanged: 64 evidence bundles, 66 retained package paths, 65 provider operations, and four deterministic four-ticker shards. Those 65 operations are:
 
-Public raw storage and all production/publication/broker/order/trading/MMM/R12 authority remain disabled.
+- 16 recognition operations;
+- 16 Yahoo/yfinance expectation-history operations;
+- 17 MarketData daily-candle operations, including `QQQ`;
+- 16 MarketData option-chain operations.
 
-## Implemented provider and trust hardening
+Public raw storage and all production, publication, broker, order, trading, MMM and R12 authority remain disabled.
 
-The independently hosted deployment-protection service continues under `r11-autonomous-v3`, with App ID `5112236`, installation `165898080`, producer repository ID `1312286476`, protection rule `67004141`, and main-only branch policy `60290047`. No protection bypass has been used.
+## Contract revisions since October 1
 
-Producer hardening through PRs #26-#28 added historical-EOD option-chain pricing, rate-limit classification, live QQQ quota preflight, mandatory quota headers, exact budget checks, non-reused preflight across retries, and order-independent prior-session selection. PR #30 then corrected the Yahoo/yfinance helper allowlist so the frozen new batch-4 tickers `STM, ON, NXPI, MCHP` are accepted without changing the provider mapping.
+- **R2 (recognition provider).** Alpha Vantage `NEWS_SENTIMENT` was refused as a premium-only endpoint, so recognition evidence moved to the Massive (formerly Polygon.io) `v2/reference/news` endpoint under a new contract revision (`PPI-R11-PUBLIC-ACQUISITION-004-R2` / `PPI-R11-BATCH-EVIDENCE-004-R2`). Only the provider binding changed.
+- **R3 (recognition window, owner-approved).** Under R2, GFS, STM, ON and MCHP had fewer than three exact-ticker recognition records, with at least one strong record, inside 168 hours. The repository owner then chose a 168-hour primary window with a 720-hour fallback. The rules are:
+  - the fallback applies only when the primary window cannot meet that minimum;
+  - the two windows are never mixed;
+  - every recognition artifact records `recognition_window_hours`;
+  - scoring uses `PPI-R11-SHADOW-POLICY-002`, which differs from `-001` only by allowing recognition records up to 720 hours old;
+  - all artifacts and all other categories stay at 168 hours.
+
+  R3 was frozen before execution and judged only a new collection. The R2 package (public run `48709332619`) was never re-analysed or credited. Contracts: `PPI-R11-PUBLIC-ACQUISITION-004-R3`, `PPI-PUBLIC-COLLECTOR-004-R3`, `PPI-R11-BATCH-EVIDENCE-004-R3`.
+
+A point-in-time backtest on the R2 package informed the R3 choice:
+
+- 7-day coverage was about 35% and 30-day coverage about 85%;
+- the fallback left every 7-day-covered score unchanged;
+- information coefficients were unstable in sign across 5, 10 and 20-day horizons.
+
+This is disclosed as a coverage decision, not evidence of predictive edge.
 
 ## Successful protected producer evidence
 
-The accepted October 1 producer evidence run is:
-
-- run: `36918497582/1`;
-- head: `ff4d7a76db340d6da633e42faa55cc7b0ce91c3e`;
-- autonomous deployment protection: approved;
-- protected-environment preflight: passed;
-- provider calls this attempt: `65`;
-- bundle count: `64`;
-- retained package paths: `66`;
-- deterministic shards: `4 / 4`, all recomputed;
+- repository: `MarketMakingLFG/ppi-data-acquisition` (ID `1312286476`);
+- run: `48715211858/1`, head `f75808e5d681d0b4dca4529f771e414bfdd83265` (PR #34);
+- autonomous deployment protection: approved; protected-environment preflight: passed;
+- provider operations: `65`; bundles: `64`; retained package paths: `66`; shards: `4 / 4`, all recomputed;
 - public raw package upload: false;
-- private handoff ZIP SHA-256: `1dbda5c1398a5073c0fb76d2f3ef7dce3004dab57a41f2a1885e0803b106f7cc`;
-- provenance attestation: `51942450`;
-- private release ID: `401311399`;
-- private asset ID: `604039298`.
-
-Retained public-safe success artifact:
-
-- artifact ID `11191207271`;
-- digest `sha256:e273e886a655bb6dbd072b26b12cf0ece8432b5cf3852bc3e8a63055974a5a0d`.
-
-The completed producer job-log scan also passed:
-
-- artifact ID `11191511412`;
-- digest `sha256:f8f0a144f0295a3361e86a7da106017ce7e7412566b1572c4dc80d7f9ba1fb16`;
-- exact secret matches: `0`;
-- encoded-secret matches: `0`;
-- authorization-header matches: `0`;
-- credential-query matches: `0`.
-
-The earlier quota and Yahoo-helper failures remain valid fail-closed evidence but are superseded operationally by this successful exact run.
+- private handoff ZIP SHA-256: `fe808a5c8773b1022b804c34a830ed7cc62d0e7c5739db1da910f9aa8cb25775`, with a verified provenance attestation;
+- private release ID `477688220`, asset ID `863759632`;
+- public-safe success artifact `16488611027`, digest `sha256:b4cf28534e86448b3b4dece00069bebc1c4550be43ce77eb96bd55aed4508085`;
+- job-log scan artifact `16488476748`, digest `sha256:7d508f16c02a2cefa80c5f5fd111e95a3eba5f417fbcc032ef503850944671fe`, with zero exact, encoded, authorization-header and credential-query matches.
 
 ## Private exact-run analysis
 
-Private analysis is bound to the exact successful producer handoff above.
+- run: `48715816112/1`, private head `05125a01fb5f77162e02fe4fa673471c16b6e0a1`;
+- success artifact `16488236116`, digest `sha256:b061ffb254c0a6ca5b6fe67f58dcfe67a1bc9bca0310b73284e72c1f16b03a77`;
+- policy `PPI-R11-SHADOW-POLICY-002`; analysis as-of `2026-12-11T04:46:22Z`;
+- recognition window:
+  - the 720-hour fallback was used by GFS, STM, ON and MCHP;
+  - the 168-hour primary window was used by the other 12 tickers;
+- disposition `countable_candidate` with no reasons;
+- score artifact SHA-256 `ff8edbf9020cf276dc15bd97cd4a2854ccd979504b188f799fff74ff25212fc0`;
+- retained secret findings: `0`; replay and registry-mutation authorization: false.
 
-The final successful private analysis run is:
+An independent local replay at the same head reproduced the exact registry proposal hash and private analysis identity `ce28548fd968241ed4eb6d4c33889ec7ef900356f669aac63c49b4eef29595c3`.
 
-- run: `36922325143/1`;
-- private head: `b61e9d893767487ba25c7015796ec9599b1798a4`;
-- success artifact ID: `11192631922`;
-- artifact digest: `sha256:41ba4c4f0191e9cc7088927e49ddf1a0dec3a9acabd30d01bcb195c1e217a683`.
+Score trading date is `2026-12-09`, distinct from every registered date. It is one session behind the as-of time because MarketData returned delayed (HTTP 203) daily candles whose last bar is `2026-12-09`. The lag is conservative and involves no look-ahead.
 
-It successfully completed:
+Shadow labels for the four new tickers are all neutral:
 
-- exact private release materialization;
-- exact batch-4 handoff and timestamp validation;
-- network-disabled/token-free private scoring;
-- explicit non-countable registry guard;
-- retained-output secret scan;
-- non-authorizing replay receipt.
+| Ticker | Score |
+| --- | --- |
+| STM | 0.095 |
+| ON | 0.246 |
+| NXPI | 0.103 |
+| MCHP | 0.204 |
 
-The retained receipts show:
+These are shadow-validation outputs, not trading signals.
 
-- `disposition: not_countable`;
-- sole reason: `trading_date_already_registered`;
-- score trading date: `2026-09-30`;
-- `registry_proposal_created: false`;
-- retained secret finding count: `0`;
-- replay status: `recorded_r11_private_replay_identity`;
-- replay authorization: false;
-- registry mutation authorization: false;
-- `authorized_actions: []`.
+## Registration and immutable dossier
 
-This is a valid fail-closed analytical outcome, not a provider or security failure. Batch 3 already registered trading date `2026-09-30`, so duplicate-date protection correctly denies batch-4 credit from this evidence.
+The registry update followed three steps.
+
+**1. One-file registry PR.**
+- `musksuman3/ai-signal-engine#293` changed only `audit/r11_shadow_validation_registry.json`.
+- Base SHA-256: `5c9b5a3679854c2b95b20592c178f24acd523aa52d9361b5bd63bf1155de7f39`.
+- Proposed SHA-256: `e8b1a6d6310cd8266e7749a9e9c22121ca4315b2b40118221b54a7959deb6fc0`. The PR head bytes are identical to the retained proposal.
+- The change is append-only.
+
+**2. Candidate dossier before the merge.**
+- The dossier tools came from `musksuman3/ai-signal-engine#294`. They derive all 16 receipts from retained artifacts, which are verified by digest, rather than restating values.
+- Evidence run `48718074175` and finalize run `48718119031` produced a validated `COUNTABLE_CANDIDATE` dossier `sha256:b52d5364032efad1feb40af6f732ffd7fa4bb983fcb459bc20a52aae3e4c2a67`.
+- On the exact PR head `20f526916614adc9200a19a4f018e697f74023e1`, all seven required CI suites were green.
+- There were no unresolved review findings, and the 106-case negative test matrix passed.
+
+**3. Merge and registered dossier.**
+- With the owner's approval, #293 merged as `d994cd29ed81e5b0d8d137401f06244860404067`. The post-merge registry SHA-256 equals the proposal.
+- Evidence run `48718219343` and finalize run `48718262731` produced a validated `REGISTERED` dossier `sha256:c2ed00638e9ac2920f0582ab92deedee7ed21d27bd51ecbc5b726392c3b3d4c5`.
+- Artifact: `ppi-r11-batch4-registered-dossier-48718219343-1`, retained for 30 days.
 
 ## Registry effect
 
-**None.**
+The authoritative registry is now:
 
-The authoritative registry remains:
-
-- accepted countable batches: **3 / 20**;
-- approved tickers: **12 / 80**;
+- accepted countable batches: **4 / 20**;
+- approved tickers: **16 / 80**;
 - status: `collecting`;
 - `r12_authorized: false`.
 
-No registry proposal exists for the October 1 batch-4 evidence.
+## Known limitations
+
+- Recognition evidence for GFS, STM, ON and MCHP is up to 30 days old under the approved fallback. Their recognition signal is therefore less timely than for the other 12 tickers.
+- Massive's free plan returns at most the 50 newest articles per ticker. Its insight sentiment is three-valued (positive, neutral, negative).
+- MarketData daily candles are delayed by one session on the current plan.
+- The legacy batch-1 and batch-2 candidate-collection workflows still trigger on registry pushes. They fail closed at their frozen-registry preflight assertions before any provider call, as they also did when batch 3 merged.
 
 ## Next permitted action
 
-The next useful protected acquisition must occur on a later provider session after the daily reset so that the reviewed market evidence can establish a distinct trading date. The next autonomous attempt is scheduled for October 2 after the provider reset.
-
-If that fresh evidence still resolves to an already-registered trading date, it must remain non-countable and the registry must stay unchanged. Only a distinct trading date plus all existing producer, private-analysis, countability, CI, registry-governance, and immutable-dossier gates may advance R11 to **4 / 20 batches and 16 / 80 tickers**.
+Batch 5 is the next frozen queue cohort: `ADI, MPWR, LSCC, AMBA`. It needs its own frozen public and private batch-5 contracts and collector release. It also needs a fresh protected collection on a trading date distinct from `2026-12-09`. It must then clear the same producer, private-analysis, countability, CI, registry-governance and immutable-dossier gates before R11 can advance to **5 / 20 batches and 20 / 80 tickers**.
