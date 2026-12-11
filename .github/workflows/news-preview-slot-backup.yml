@@ -2,10 +2,13 @@ name: PPI public news preview slot backup
 run-name: Back up PPI public news preview schedule slot
 
 # GitHub often delays or drops the live preview's scheduled runs
-# (01:15, 07:15, 13:15, 19:15 UTC on weekdays). This backup dispatches the
-# existing read-only preview only when no trusted, healthy run has started
-# since the latest slot. It mirrors r10-public-slot-backup.yml and has no
-# contents, pull-request or publication authority of its own.
+# (01:15, 07:15, 13:15, 19:15 UTC on weekdays). A preview dispatched with
+# GITHUB_TOKEN does not emit workflow_run, so it would never reach R9
+# publication. When a slot has no healthy scheduled preview and no earlier
+# backup attempt, this backup dispatches the existing explicit read-only
+# candidate, which hands its exact run to R9 publication itself. It mirrors
+# r10-public-slot-backup.yml and has no contents, pull-request or publication
+# authority of its own.
 
 on:
   pull_request:
@@ -23,7 +26,8 @@ on:
 permissions: {}
 
 env:
-  TARGET_WORKFLOW: collect-public-news-live.yml
+  PREVIEW_WORKFLOW: collect-public-news-live.yml
+  TARGET_WORKFLOW: collect-public-news-live-auto.yml
 
 jobs:
   validate:
@@ -67,23 +71,20 @@ jobs:
           set -euo pipefail
           mkdir -p runtime
           gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > runtime/backup-run.json
-          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${TARGET_WORKFLOW}/runs?branch=main&per_page=100" > runtime/target-runs.json
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${PREVIEW_WORKFLOW}/runs?branch=main&per_page=100" > runtime/preview-runs.json
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${TARGET_WORKFLOW}/runs?branch=main&per_page=100" > runtime/candidate-runs.json
           python scripts/news_preview_slot_backup.py \
             --current-run runtime/backup-run.json \
-            --target-runs runtime/target-runs.json | tee -a "$GITHUB_OUTPUT"
+            --preview-runs runtime/preview-runs.json \
+            --candidate-runs runtime/candidate-runs.json | tee -a "$GITHUB_OUTPUT"
 
-      - name: Dispatch existing read-only live preview
+      - name: Dispatch existing explicit read-only candidate
         if: steps.slot.outputs.dispatch_required == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          SEC_USER_AGENT: ${{ vars.PPI_SEC_USER_AGENT }}
         run: |
           set -euo pipefail
-          test -n "$SEC_USER_AGENT" || { echo "Repository variable PPI_SEC_USER_AGENT is not set" >&2; exit 1; }
-          case "$SEC_USER_AGENT" in
-            *@*) ;;
-            *) echo "PPI_SEC_USER_AGENT must contain a contact email" >&2; exit 1 ;;
-          esac
-          gh workflow run "$TARGET_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main \
-            -f sec_user_agent="$SEC_USER_AGENT" -f lookback_days=30
+          # The candidate reads the SEC user agent from the PPI_SEC_USER_AGENT
+          # repository variable when the input is left empty.
+          gh workflow run "$TARGET_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main -f lookback_days=30
           echo "Dispatched ${TARGET_WORKFLOW} for slot ${{ steps.slot.outputs.canonical_slot }}"
