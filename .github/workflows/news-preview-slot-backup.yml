@@ -1,0 +1,89 @@
+name: PPI public news preview slot backup
+run-name: Back up PPI public news preview schedule slot
+
+# GitHub often delays or drops the live preview's scheduled runs
+# (01:15, 07:15, 13:15, 19:15 UTC on weekdays). This backup dispatches the
+# existing read-only preview only when no trusted, healthy run has started
+# since the latest slot. It mirrors r10-public-slot-backup.yml and has no
+# contents, pull-request or publication authority of its own.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/news-preview-slot-backup.yml'
+      - 'scripts/news_preview_slot_backup.py'
+      - 'tests/test_news_preview_slot_backup.py'
+  schedule:
+    - cron: '35 1,7,13,19 * * 1-5'
+    - cron: '50 1,7,13,19 * * 1-5'
+    - cron: '5 2,8,14,20 * * 1-5'
+  workflow_dispatch:
+
+permissions: {}
+
+env:
+  TARGET_WORKFLOW: collect-public-news-live.yml
+
+jobs:
+  validate:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Test slot resolver and backup boundary
+        run: python -m unittest tests.test_news_preview_slot_backup -v
+
+  dispatch-if-uncovered:
+    if: (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    permissions:
+      actions: write
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: ppi-public-news-preview-slot-backup
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Confirm backup controller boundary
+        run: python -m unittest tests.test_news_preview_slot_backup.BackupWorkflowBoundaryTests -v
+
+      - name: Resolve whether the latest preview slot is already covered
+        id: slot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p runtime
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > runtime/backup-run.json
+          gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/${TARGET_WORKFLOW}/runs?branch=main&per_page=100" > runtime/target-runs.json
+          python scripts/news_preview_slot_backup.py \
+            --current-run runtime/backup-run.json \
+            --target-runs runtime/target-runs.json | tee -a "$GITHUB_OUTPUT"
+
+      - name: Dispatch existing read-only live preview
+        if: steps.slot.outputs.dispatch_required == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEC_USER_AGENT: ${{ vars.PPI_SEC_USER_AGENT }}
+        run: |
+          set -euo pipefail
+          test -n "$SEC_USER_AGENT" || { echo "Repository variable PPI_SEC_USER_AGENT is not set" >&2; exit 1; }
+          case "$SEC_USER_AGENT" in
+            *@*) ;;
+            *) echo "PPI_SEC_USER_AGENT must contain a contact email" >&2; exit 1 ;;
+          esac
+          gh workflow run "$TARGET_WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main \
+            -f sec_user_agent="$SEC_USER_AGENT" -f lookback_days=30
+          echo "Dispatched ${TARGET_WORKFLOW} for slot ${{ steps.slot.outputs.canonical_slot }}"
