@@ -1,5 +1,5 @@
 name: PPI public news live primary-source preview
-run-name: Live public news preview #${{ github.run_number }}
+run-name: PPI public news live primary-source preview
 
 on:
   schedule:
