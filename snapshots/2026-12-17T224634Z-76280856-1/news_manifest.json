@@ -1,0 +1,23 @@
+{
+  "collection_complete": true,
+  "data_commit": "9ab0af01d8a6b1a69d86cfa96f0129ea7531d000",
+  "earliest_published_at": "2026-11-18T13:59:20Z",
+  "event_count": 67,
+  "latest_published_at": "2026-12-17T21:02:00Z",
+  "news_file_path": "snapshots/2026-12-17T224634Z-76280856-1/news.jsonl",
+  "news_file_sha256": "920b0fd370ff2afe7df185296eb59aadbce9f954c05801e42120b0efa2de8c69",
+  "private_content_excluded": true,
+  "provider_counts": {
+    "official_company_source": 42,
+    "sec_edgar": 33
+  },
+  "receipt_file_path": "snapshots/2026-12-17T224634Z-76280856-1/collection_receipt.json",
+  "receipt_file_sha256": "20f0899908318a95a716b1ecb29790de2e9571edf58a6fda09f0c56703b1c6ee",
+  "record_count": 75,
+  "schema_version": "1.0.0",
+  "snapshot_path": "snapshots/2026-12-17T224634Z-76280856-1",
+  "source_content_modified": false,
+  "source_repository": "poudlesuman32-star/ai-market-news",
+  "synthetic_content_used": false,
+  "ticker_count": 3
+}
