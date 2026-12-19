@@ -1,8 +1,8 @@
 {
-  "data_commit": "cd3725ead72272be7cfbc92c8a41ebab5a49fe4e",
-  "public_commit": "89f365e49ae72f6c0ead3e691315b61d62d4cdc8",
+  "data_commit": "e78f60c737b3bf1ca121a92cd1c393b1d02f5963",
+  "public_commit": "e1f4f409fa5d2c7afb76fc3be24f711050fbca51",
   "schema_version": "1.0.0",
-  "snapshot_path": "snapshots/2026-12-18T024553Z-11884364-1",
+  "snapshot_path": "snapshots/2026-12-19T024257Z-33226152-1",
   "target_end_date": "2026-07-24",
   "target_window_complete": true
 }
