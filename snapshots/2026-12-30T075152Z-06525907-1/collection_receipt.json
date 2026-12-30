@@ -1,0 +1,37 @@
+{
+  "collection_complete": true,
+  "collection_mode": "live_primary_sources",
+  "dataset_sha256": "e5c3389c28def1d7b8d53e56561f3f45e6cce3704709654d3fda70d29c7c2016",
+  "event_count": 62,
+  "generated_at_utc": "2026-12-30T07:51:37Z",
+  "input_file": "news.jsonl",
+  "private_content_excluded": true,
+  "provider_count": 2,
+  "provider_counts": {
+    "official_company_source": 39,
+    "sec_edgar": 33
+  },
+  "provider_failures": [],
+  "providers": [
+    "official_company_source",
+    "sec_edgar"
+  ],
+  "record_count": 72,
+  "request_counts": {
+    "finnhub": 0,
+    "official_company_sources": 3,
+    "polygon": 0,
+    "sec": 16
+  },
+  "run_id": "live-preview-52706462537-1",
+  "schema_version": "1.1.0",
+  "source_commit": "e3fad611bc89c8f60eae959ef095002cb281c569",
+  "source_content_modified": false,
+  "source_repository": "poudlesuman32-star/ai-market-news",
+  "synthetic_content_used": false,
+  "tickers": [
+    "AAPL",
+    "MU",
+    "NVDA"
+  ]
+}
